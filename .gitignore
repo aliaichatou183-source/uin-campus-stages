@@ -1,0 +1,31 @@
+# CMake / compilations
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+Testing/
+
+# Fichiers générés
+*.o
+*.a
+*.so
+*.out
+*.swp
+*~
+
+# Éditeurs et outils
+.vscode/
+.cache/
+.idea/
+
+# Données locales pouvant contenir des informations personnelles
+modules/stages/donnees/local/
+
+# Temporaires
+*.tmp
+*.bak
+
+# Exports temporaires
+*.tmp

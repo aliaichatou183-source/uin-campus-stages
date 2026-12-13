@@ -1,0 +1,18 @@
+
+#pragma once
+
+// Fichier généré par CMake à partir de config.hpp.in.
+// Ne pas modifier le fichier généré.
+
+#include <string_view>
+
+namespace uin::config {
+
+inline constexpr std::string_view nomProjet = "@PROJECT_NAME@";
+
+inline constexpr std::string_view version = "@PROJECT_VERSION@";
+
+inline constexpr std::string_view typeConstruction = "@CMAKE_BUILD_TYPE@";
+
+} // namespace uin::config
+

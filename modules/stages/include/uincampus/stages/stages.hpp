@@ -1,0 +1,21 @@
+#pragma once
+
+// En-tête parapluie du module Stages et soutenances.
+#include "uincampus/stages/commun/date.hpp"
+#include "uincampus/stages/commun/empreinte.hpp"
+#include "uincampus/stages/commun/erreurs.hpp"
+#include "uincampus/stages/commun/identifiants.hpp"
+#include "uincampus/stages/commun/types.hpp"
+#include "uincampus/stages/commun/validation.hpp"
+#include "uincampus/stages/organismes/convention_stage.hpp"
+#include "uincampus/stages/organismes/offre_stage.hpp"
+#include "uincampus/stages/organismes/organisme.hpp"
+#include "uincampus/stages/organismes/tuteur.hpp"
+#include "uincampus/stages/services/gestion_stages.hpp"
+#include "uincampus/stages/services/persistance_csv.hpp"
+#include "uincampus/stages/soutenances/planificateur_soutenances.hpp"
+#include "uincampus/stages/soutenances/salle.hpp"
+#include "uincampus/stages/soutenances/soutenance.hpp"
+#include "uincampus/stages/suivi/etat_stage.hpp"
+#include "uincampus/stages/suivi/jury.hpp"
+#include "uincampus/stages/suivi/stage.hpp"
