@@ -1,32 +1,48 @@
 #include "uincampus/stages/services/gestion_stages.hpp"
 
-#include <stdexcept>
-#include <string_view>
+#include "uincampus/erreurs.hpp"
+#include "uincampus/stages/commun/erreurs.hpp"
+#include "uincampus/stages/commun/identifiants.hpp"
+#include "uincampus/stages/commun/validation.hpp"
+
+#include <algorithm>
+#include <format>
+#include <ranges>
+#include <utility>
 
 namespace uin::stages {
 
 namespace {
 
-// Fonctions auxiliaires (signatures conservées).
-// inserer : ajouter un élément à une table indexée par identifiant, ou signaler un doublon.
+// Ajoute `valeur` à `table` sous la clé `cle`, ou signale un doublon.
 template <typename T>
-void inserer(GestionStages::Table<T> &table, Identifiant cle, T valeur, std::string_view nature);
-
-// exiger : renvoyer l'élément d'une table, ou signaler qu'il n'existe pas.
-template <typename T>
-const T &exiger(const GestionStages::Table<T> &table, std::string_view cle,
-                std::string_view nature);
-
-[[maybe_unused]] Identifiant idJuryPour([[maybe_unused]] std::string_view idSoutenance) {
-
-    // TODO : Membre 1
-    // Déduire l'identifiant du jury d'une soutenance : même numéro que la soutenance
-    // (SOUT-007 -> JUR-007). Prévoir le cas d'un identifiant de soutenance sans numéro.
-
-    return {}; // valeur provisoire neutre
+void inserer(GestionStages::Table<T> &table, Identifiant cle, T valeur, std::string_view nature) {
+    const auto [it, insere] = table.try_emplace(std::move(cle), std::move(valeur));
+    if (!insere) {
+        throw uin::ConflitDonnees{std::format("{} « {} » existe déjà", nature, it->first)};
+    }
 }
 
-} // namespace
+// Renvoie l'élément de clé `cle`, ou signale qu'il n'existe pas.
+template <typename T>
+const T &exiger(const GestionStages::Table<T> &table, std::string_view cle,
+                std::string_view nature) {
+    const auto it = table.find(cle);
+    if (it == table.end()) {
+        throw EntiteIntrouvable{std::format("{} introuvable : « {} »", nature, cle)};
+    }
+    return it->second;
+}
+
+// Le jury d'une soutenance porte le même numéro qu'elle : SOUT-007 -> JUR-007.
+Identifiant idJuryPour(std::string_view idSoutenance) {
+    if (const auto numero = numeroIdentifiant(prefixe::soutenance, idSoutenance)) {
+        return formaterIdentifiant(prefixe::jury, *numero);
+    }
+    return std::format("{}-{}", prefixe::jury, idSoutenance);
+}
+
+} // namespace!!!!!!
 
 GestionStages::GestionStages(uin::Grade gradeMinimalPresident)
     : gradeMinimalPresident_{gradeMinimalPresident} {}
