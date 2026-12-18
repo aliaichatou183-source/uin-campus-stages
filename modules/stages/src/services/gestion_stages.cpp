@@ -49,52 +49,53 @@ GestionStages::GestionStages(uin::Grade gradeMinimalPresident)
 
 // ------------------------------------------------------------------ Référentiel
 
-CodeEnseignant GestionStages::creerEnseignant([[maybe_unused]] uin::Enseignant enseignant) {
-
-    // TODO : Membre 1
-    // Enregistrer l'enseignant sous un code généré (ENS-001, ENS-002...) unique.
-    // Renvoyer le code attribué.
-
-    return {}; // valeur provisoire neutre
+CodeEnseignant GestionStages::creerEnseignant(uin::Enseignant enseignant) {
+    CodeEnseignant code = prochainIdentifiant(prefixe::enseignant, std::views::keys(enseignants_));
+    enregistrerEnseignant(code, std::move(enseignant));
+    return code;
 }
 
-MatriculeEtudiant GestionStages::creerEtudiant([[maybe_unused]] std::string nomComplet,
-                                               [[maybe_unused]] int annee) {
-    // TODO : Membre 1
-    // Contrôler le nom, générer le matricule UIN-AAAA-NNN avec le générateur du noyau
-    // (uin::Matricule::Generateur : année + dernier numéro déjà utilisé cette année-là),
-    // enregistrer l'étudiant et renvoyer son matricule.
-    throw std::logic_error{
-        "GestionStages::creerEtudiant : non implémenté (valeur de retour sans équivalent neutre)"};
+MatriculeEtudiant GestionStages::creerEtudiant(std::string nomComplet, int annee) {
+    exigerNonVide(nomComplet, "Le nom de l'étudiant");
+
+    // Reprend la numérotation du noyau : dernier numéro déjà utilisé cette année-là.
+    int dernierNumero{0};
+    for (const auto &[matricule, nom] : etudiants_) {
+        if (matricule.annee() == annee) {
+            dernierNumero = std::max(dernierNumero, matricule.numero());
+        }
+    }
+
+    uin::Matricule::Generateur generateur{annee, dernierNumero};
+    MatriculeEtudiant matricule = generateur.suivant();
+    enregistrerEtudiant(matricule, std::move(nomComplet));
+    return matricule;
 }
 
-void GestionStages::enregistrerEnseignant([[maybe_unused]] CodeEnseignant code,
-                                          [[maybe_unused]] uin::Enseignant enseignant) {
-
-    // TODO : Membre 1
-    // Enregistrer un enseignant sous un code déjà fixé.
-    // Refuser un code vide ou déjà utilisé.
+void GestionStages::enregistrerEnseignant(CodeEnseignant code, uin::Enseignant enseignant) {
+    exigerNonVide(code, "Le code de l'enseignant");
+    inserer(enseignants_, std::move(code), std::move(enseignant), "L'enseignant");
 }
 
-void GestionStages::enregistrerEtudiant([[maybe_unused]] const uin::Etudiant &etudiant) {
-
-    // TODO : Membre 1
-    // Enregistrer un étudiant du noyau (matricule et nom complet).
+void GestionStages::enregistrerEtudiant(const uin::Etudiant &etudiant) {
+    enregistrerEtudiant(etudiant.matricule(), etudiant.nomComplet());
 }
 
-void GestionStages::enregistrerEtudiant([[maybe_unused]] MatriculeEtudiant matricule,
-                                        [[maybe_unused]] std::string nomComplet) {
-
-    // TODO : Membre 1
-    // Enregistrer un étudiant à partir de son matricule et de son nom complet.
-    // Refuser un nom vide et un matricule déjà enregistré.
+void GestionStages::enregistrerEtudiant(MatriculeEtudiant matricule, std::string nomComplet) {
+    exigerNonVide(nomComplet, "Le nom de l'étudiant");
+    const auto [it, insere] = etudiants_.try_emplace(std::move(matricule), std::move(nomComplet));
+    if (!insere) {
+        throw uin::ConflitDonnees{
+            std::format("L'étudiant « {} » est déjà enregistré", it->first.texte())};
+    }
 }
 
-void GestionStages::enregistrerPromotion([[maybe_unused]] const uin::Promotion &promotion) {
+void GestionStages::enregistrerPromotion(const uin::Promotion &promotion) {
+    for (const uin::Etudiant &etudiant : promotion.etudiants()) {
+        etudiants_.try_emplace(etudiant.matricule(), etudiant.nomComplet());
+    }
+}//!!!!!!!
 
-    // TODO : Membre 1
-    // Enregistrer les étudiants d'une promotion du noyau qui ne le sont pas encore.
-}
 
 // ---------------------------------------------------------------------- STG-01
 
