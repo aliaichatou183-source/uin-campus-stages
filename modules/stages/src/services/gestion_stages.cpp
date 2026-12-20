@@ -99,117 +99,136 @@ void GestionStages::enregistrerPromotion(const uin::Promotion &promotion) {
 
 // ---------------------------------------------------------------------- STG-01
 
-Identifiant GestionStages::creerOrganisme([[maybe_unused]] std::string nom,
-                                          [[maybe_unused]] std::string adresse,
-                                          [[maybe_unused]] std::string secteurActivite) {
-
-    // TODO : Membre 1
-    // Créer un organisme avec un identifiant généré (ORG-001...), l'ajouter et le renvoyer.
-
-    return {}; // valeur provisoire neutre
+Identifiant GestionStages::creerOrganisme(std::string nom, std::string adresse,
+                                          std::string secteurActivite) {
+    Identifiant id = prochainIdentifiant(prefixe::organisme, std::views::keys(organismes_));
+    ajouterOrganisme(Organisme{id, std::move(nom), std::move(adresse), std::move(secteurActivite)});
+    return id;
 }
 
-Identifiant GestionStages::creerTuteur([[maybe_unused]] std::string nom,
-                                       [[maybe_unused]] std::string prenom,
-                                       [[maybe_unused]] std::string fonction,
-                                       [[maybe_unused]] const Identifiant &idOrganisme) {
-
-    // TODO : Membre 1
-    // Créer un tuteur avec un identifiant généré (TUT-001...), l'ajouter et le renvoyer.
-    // L'organisme doit exister.
-
-    return {}; // valeur provisoire neutre
+Identifiant GestionStages::creerTuteur(std::string nom, std::string prenom, std::string fonction,
+                                       const Identifiant &idOrganisme) {
+    Identifiant id = prochainIdentifiant(prefixe::tuteur, std::views::keys(tuteurs_));
+    ajouterTuteur(Tuteur{id, std::move(nom), std::move(prenom), std::move(fonction), idOrganisme});
+    return id;
 }
 
-Identifiant GestionStages::creerOffre([[maybe_unused]] const Identifiant &idOrganisme,
-                                      [[maybe_unused]] std::string intitule,
-                                      [[maybe_unused]] std::string description,
-                                      [[maybe_unused]] unsigned dureeSemaines) {
-
-    // TODO : Membre 1
-    // Créer une offre avec un identifiant généré (OFF-001...), l'ajouter et la renvoyer.
-    // L'organisme doit exister.
-
-    return {}; // valeur provisoire neutre
+Identifiant GestionStages::creerOffre(const Identifiant &idOrganisme, std::string intitule,
+                                      std::string description, unsigned dureeSemaines) {
+    Identifiant id = prochainIdentifiant(prefixe::offre, std::views::keys(offres_));
+    ajouterOffre(
+        OffreStage{id, idOrganisme, std::move(intitule), std::move(description), dureeSemaines});
+    return id;
 }
 
-void GestionStages::ajouterOrganisme([[maybe_unused]] Organisme organisme) {
-
-    // TODO : Membre 1
-    // Ajouter l'organisme au service. Refuser un identifiant déjà utilisé.
+void GestionStages::ajouterOrganisme(Organisme organisme) {
+    Identifiant id = organisme.id();
+    inserer(organismes_, std::move(id), std::move(organisme), "L'organisme");
 }
 
-void GestionStages::ajouterTuteur([[maybe_unused]] Tuteur tuteur) {
-
-    // TODO : Membre 1
-    // Ajouter le tuteur. L'organisme du tuteur doit exister ; refuser un doublon.
+void GestionStages::ajouterTuteur(Tuteur tuteur) {
+    exiger(organismes_, tuteur.idOrganisme(), "Organisme");
+    Identifiant id = tuteur.id();
+    inserer(tuteurs_, std::move(id), std::move(tuteur), "Le tuteur");
 }
 
-void GestionStages::ajouterOffre([[maybe_unused]] OffreStage offre) {
-
-    // TODO : Membre 1
-    // Ajouter l'offre. L'organisme de l'offre doit exister ; refuser un doublon.
-}
+void GestionStages::ajouterOffre(OffreStage offre) {
+    exiger(organismes_, offre.idOrganisme(), "Organisme");
+    Identifiant id = offre.id();
+    inserer(offres_, std::move(id), std::move(offre), "L'offre");
+}//!!!!!!!
 
 // ---------------------------------------------------------------------- STG-02
 
-Identifiant GestionStages::creerConvention(
-    [[maybe_unused]] const MatriculeEtudiant &matriculeEtudiant,
-    [[maybe_unused]] const Identifiant &idOrganisme, [[maybe_unused]] const Identifiant &idTuteur,
-    [[maybe_unused]] const CodeEnseignant &codeEncadrant, [[maybe_unused]] Date dateDebut,
-    [[maybe_unused]] Date dateFin, [[maybe_unused]] std::string sujet) {
-
-    // TODO : Membre 1
-    // Créer une convention avec un identifiant généré (CONV-001...), l'ajouter et le renvoyer.
-    // Mêmes contrôles que ajouterConvention.
-
-    return {}; // valeur provisoire neutre
+Identifiant GestionStages::creerConvention(const MatriculeEtudiant &matriculeEtudiant,
+                                           const Identifiant &idOrganisme,
+                                           const Identifiant &idTuteur,
+                                           const CodeEnseignant &codeEncadrant, Date dateDebut,
+                                           Date dateFin, std::string sujet) {
+    Identifiant id = prochainIdentifiant(prefixe::convention, std::views::keys(conventions_));
+    ajouterConvention(ConventionStage{id, matriculeEtudiant, idOrganisme, idTuteur, codeEncadrant,
+                                      dateDebut, dateFin, std::move(sujet)});
+    return id;
 }
 
-void GestionStages::ajouterConvention([[maybe_unused]] ConventionStage convention) {
+void GestionStages::ajouterConvention(ConventionStage convention) {
+    if (!etudiants_.contains(convention.matriculeEtudiant())) {
+        throw EntiteIntrouvable{
+            std::format("Étudiant introuvable : « {} »", convention.matriculeEtudiant().texte())};
+    }
+    exiger(organismes_, convention.idOrganisme(), "Organisme");
+    const Tuteur &tuteur = exiger(tuteurs_, convention.idTuteur(), "Tuteur");
+    exiger(enseignants_, convention.codeEncadrant(), "Encadrant universitaire");
 
-    // TODO : Membre 1
-    // Ajouter la convention après contrôle des références :
-    // - l'étudiant, l'organisme, le tuteur et l'encadrant doivent exister ;
-    // - le tuteur doit appartenir à l'organisme de la convention ;
-    // - un étudiant n'a qu'une seule convention ;
-    // - refuser un identifiant déjà utilisé.
+    if (tuteur.idOrganisme() != convention.idOrganisme()) {
+        throw DonneeInvalide{std::format("Le tuteur « {} » n'appartient pas à l'organisme « {} »",
+                                         tuteur.id(), convention.idOrganisme())};
+    }
+
+    const bool dejaConventionne = std::ranges::any_of(conventions_, [&](const auto &paire) {
+        return paire.second.matriculeEtudiant() == convention.matriculeEtudiant();
+    });
+    if (dejaConventionne) {
+        throw uin::ConflitDonnees{std::format("L'étudiant « {} » a déjà une convention",
+                                              convention.matriculeEtudiant().texte())};
+    }
+
+    Identifiant id = convention.id();
+    inserer(conventions_, std::move(id), std::move(convention), "La convention");
 }
 
 // ---------------------------------------------------------------------- STG-03
 
-Identifiant GestionStages::creerStage([[maybe_unused]] std::string_view idConvention) {
-
-    // TODO : Membre 1
-    // Créer le stage (état « Proposé ») d'une convention existante, avec un identifiant
-    // généré (STG-001...). L'étudiant et l'intitulé viennent de la convention.
-
-    return {}; // valeur provisoire neutre
+Identifiant GestionStages::creerStage(std::string_view idConvention) {
+    const ConventionStage &convention = exiger(conventions_, idConvention, "Convention");
+    Identifiant id = prochainIdentifiant(prefixe::stage, std::views::keys(stages_));
+    ajouterStage(Stage{id, convention.matriculeEtudiant(), convention.id(), convention.sujet()});
+    return id;
 }
 
-void GestionStages::ajouterStage([[maybe_unused]] Stage stage) {
+void GestionStages::ajouterStage(Stage stage) {
+    const ConventionStage &convention = exiger(conventions_, stage.idConvention(), "Convention");
 
-    // TODO : Membre 1
-    // Ajouter le stage après contrôle : la convention existe, l'étudiant correspond à celui
-    // de la convention, la convention n'a pas déjà un stage, l'identifiant est libre.
+    if (stage.matriculeEtudiant() != convention.matriculeEtudiant()) {
+        throw DonneeInvalide{std::format("Le stage « {} » ne correspond pas à l'étudiant de la "
+                                         "convention « {} »",
+                                         stage.id(), convention.id())};
+    }
+
+    const bool conventionDejaUtilisee = std::ranges::any_of(stages_, [&](const auto &paire) {
+        return paire.second.idConvention() == stage.idConvention();
+    });
+    if (conventionDejaUtilisee) {
+        throw uin::ConflitDonnees{
+            std::format("La convention « {} » a déjà un stage", stage.idConvention())};
+    }
+
+    Identifiant id = stage.id();
+    inserer(stages_, std::move(id), std::move(stage), "Le stage");
 }
 
-void GestionStages::changerEtatStage([[maybe_unused]] std::string_view idStage,
-                                     [[maybe_unused]] EtatStage nouvelEtat) {
+void GestionStages::changerEtatStage(std::string_view idStage, EtatStage nouvelEtat) {
+    const auto it = stages_.find(idStage);
+    if (it == stages_.end()) {
+        throw EntiteIntrouvable{std::format("Stage introuvable : « {} »", idStage)};
+    }
 
-    // TODO : Membre 1
-    // Faire changer d'état un stage existant en respectant les transitions autorisées.
-    // Règle supplémentaire : on ne passe à « Soutenu » que si une soutenance est planifiée
-    // pour ce stage.
+    if (nouvelEtat == EtatStage::Soutenu && transitionAutorisee(it->second.etat(), nouvelEtat) &&
+        !planificateur_.soutenanceDuStage(idStage)) {
+        throw TransitionStageInterdite{
+            "Impossible de passer à « Soutenu » : aucune soutenance n'est planifiée"};
+    }
+
+    it->second.changerEtat(nouvelEtat);
 }
 
-std::optional<Stage> GestionStages::chercherStage([[maybe_unused]] std::string_view idStage) const {
-
-    // TODO : Membre 1
-    // Retrouver un stage par son identifiant (std::nullopt si absent).
-
-    return std::nullopt; // valeur provisoire neutre
-}
+std::optional<Stage> GestionStages::chercherStage(std::string_view idStage) const {
+    const auto it = stages_.find(idStage);
+    if (it == stages_.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}//§§§§
 
 // ---------------------------------------------------------------------- STG-04
 
