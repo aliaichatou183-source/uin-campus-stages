@@ -232,78 +232,66 @@ std::optional<Stage> GestionStages::chercherStage(std::string_view idStage) cons
 
 // ---------------------------------------------------------------------- STG-04
 
-Jury GestionStages::composerJury([[maybe_unused]] std::string_view idStage,
-                                 [[maybe_unused]] const CodeEnseignant &president,
-                                 [[maybe_unused]] const CodeEnseignant &rapporteur) const {
-    // TODO : Membre 1
-    // Composer le jury d'un stage : l'encadrant est celui de la convention, les grades
-    // viennent du référentiel des enseignants. L'identifiant du jury est celui qu'aurait
-    // le jury de la prochaine soutenance (JUR-nnn) ; rien n'est enregistré.
-    throw std::logic_error{
-        "GestionStages::composerJury : non implémenté (valeur de retour sans équivalent neutre)"};
+Jury GestionStages::composerJury(std::string_view idStage, const CodeEnseignant &president,
+                                 const CodeEnseignant &rapporteur) const {
+    return composerJuryAvecId(idJuryPour(planificateur_.prochainIdSoutenance()), idStage, president,
+                              rapporteur);
 }
 
-Jury GestionStages::composerJuryAvecId([[maybe_unused]] Identifiant idJury,
-                                       [[maybe_unused]] std::string_view idStage,
-                                       [[maybe_unused]] const CodeEnseignant &president,
-                                       [[maybe_unused]] const CodeEnseignant &rapporteur) const {
-    // TODO : Membre 1
-    // Composer le jury d'un stage avec l'identifiant de jury imposé (même règles que
-    // composerJury : stage et enseignants existants, encadrant de la convention).
-    throw std::logic_error{"GestionStages::composerJuryAvecId : non implémenté (valeur de retour "
-                           "sans équivalent neutre)"};
+Jury GestionStages::composerJuryAvecId(Identifiant idJury, std::string_view idStage,
+                                       const CodeEnseignant &president,
+                                       const CodeEnseignant &rapporteur) const {
+    const Stage &stage = exiger(stages_, idStage, "Stage");
+    const ConventionStage &convention = exiger(conventions_, stage.idConvention(), "Convention");
+
+    const auto membre = [this](const CodeEnseignant &code, RoleJury role) {
+        const uin::Enseignant &enseignant = exiger(enseignants_, code, "Enseignant");
+        return MembreJury{code, role, enseignant.grade()};
+    };
+
+    return Jury{std::move(idJury), membre(president, RoleJury::President),
+                membre(rapporteur, RoleJury::Rapporteur),
+                membre(convention.codeEncadrant(), RoleJury::Encadrant), gradeMinimalPresident_};
 }
 
 // ---------------------------------------------------------------------- STG-05
 
-Identifiant GestionStages::declarerSalle([[maybe_unused]] std::string nom) {
-
-    // TODO : Membre 1
-    // Déclarer une salle via le planificateur et renvoyer son identifiant.
-
-    return {}; // valeur provisoire neutre
+Identifiant GestionStages::declarerSalle(std::string nom) {
+    return planificateur_.declarerSalle(std::move(nom));
 }
 
-void GestionStages::ajouterSalle([[maybe_unused]] Salle salle) {
-
-    // TODO : Membre 1
-    // Ajouter une salle à identifiant déjà fixé via le planificateur.
+void GestionStages::ajouterSalle(Salle salle) {
+    planificateur_.ajouterSalle(std::move(salle));
 }
 
-Identifiant GestionStages::creerSoutenance([[maybe_unused]] std::string_view idStage,
-                                           [[maybe_unused]] Date date,
-                                           [[maybe_unused]] Heure heureDebut,
-                                           [[maybe_unused]] unsigned dureeMinutes,
-                                           [[maybe_unused]] const Identifiant &idSalle,
-                                           [[maybe_unused]] const CodeEnseignant &president,
-                                           [[maybe_unused]] const CodeEnseignant &rapporteur) {
-
-    // TODO : Membre 1
-    // Planifier une soutenance avec un identifiant généré (SOUT-001...) et renvoyer
-    // cet identifiant (voir planifierSoutenance).
-
-    return {}; // valeur provisoire neutre
+Identifiant GestionStages::creerSoutenance(std::string_view idStage, Date date, Heure heureDebut,
+                                           unsigned dureeMinutes, const Identifiant &idSalle,
+                                           const CodeEnseignant &president,
+                                           const CodeEnseignant &rapporteur) {
+    Identifiant id = planificateur_.prochainIdSoutenance();
+    planifierSoutenance(id, idStage, date, heureDebut, dureeMinutes, idSalle, president,
+                        rapporteur);
+    return id;
 }
 
-void GestionStages::planifierSoutenance([[maybe_unused]] Identifiant id,
-                                        [[maybe_unused]] std::string_view idStage,
-                                        [[maybe_unused]] Date date,
-                                        [[maybe_unused]] Heure heureDebut,
-                                        [[maybe_unused]] unsigned dureeMinutes,
-                                        [[maybe_unused]] const Identifiant &idSalle,
-                                        [[maybe_unused]] const CodeEnseignant &president,
-                                        [[maybe_unused]] const CodeEnseignant &rapporteur) {
+void GestionStages::planifierSoutenance(Identifiant id, std::string_view idStage, Date date,
+                                        Heure heureDebut, unsigned dureeMinutes,
+                                        const Identifiant &idSalle, const CodeEnseignant &president,
+                                        const CodeEnseignant &rapporteur) {
+    const Stage &stage = exiger(stages_, idStage, "Stage");
+    if (stage.etat() == EtatStage::Propose) {
+        throw ConflitSoutenance{std::format(
+            "Le stage « {} » est encore à l'état « Proposé » : la convention doit être signée",
+            idStage)};
+    }
 
-    // TODO : Membre 1
-    // Planifier la soutenance d'un stage existant dont l'état a dépassé « Proposé » :
-    // composer le jury (identifiant dérivé de celui de la soutenance) puis réserver le créneau
-    // dans le planificateur.
+    Jury jury = composerJuryAvecId(idJuryPour(id), idStage, president, rapporteur);
+    planificateur_.planifier(Soutenance{std::move(id), Identifiant{idStage}, date, heureDebut,
+                                        dureeMinutes, idSalle, std::move(jury)});
 }
 
-void GestionStages::annulerSoutenance([[maybe_unused]] std::string_view idSoutenance) {
-
-    // TODO : Membre 1
-    // Annuler la soutenance via le planificateur.
+void GestionStages::annulerSoutenance(std::string_view idSoutenance) {
+    planificateur_.annuler(idSoutenance);
 }
 
 } // namespace uin::stages
