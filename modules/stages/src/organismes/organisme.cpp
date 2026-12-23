@@ -1,4 +1,5 @@
 #include "uincampus/stages/organismes/organisme.hpp"
+#include "uincampus/stages/commun/validation.hpp"
 
 #include <utility>
 
@@ -9,16 +10,12 @@ Organisme::Organisme(Identifiant id, std::string nom, std::string adresse,
     : id_{std::move(id)}, nom_{std::move(nom)}, adresse_{std::move(adresse)},
       secteurActivite_{std::move(secteurActivite)} {
 
-    // TODO : Membre 2
-    // Implémenter les validations des données de l'organisme.
-    // L'identifiant et le nom ne doivent pas être vides.
-    // Signaler une donnée incorrecte par une exception métier (voir organisme.hpp).
+    exigerNonVide(id_, "Identifiant de l'organisme");
+    exigerNonVide(nom_, "Nom de l'organisme");
 }
 
-void Organisme::modifierCoordonnees([[maybe_unused]] std::string adresse) {
-
-    // TODO : Membre 2
-    // Remplacer l'adresse de l'organisme par la nouvelle valeur.
+void Organisme::modifierCoordonnees(std::string adresse) {
+    adresse_ = std::move(adresse);
 }
 
 } // namespace uin::stages
