@@ -1,142 +1,158 @@
 #include "uincampus/stages/soutenances/planificateur_soutenances.hpp"
+#include "uincampus/stages/commun/erreurs.hpp"
+#include "uincampus/stages/commun/identifiants.hpp"
+#include "uincampus/stages/commun/validation.hpp"
+
+#include <algorithm>
+#include <ranges>
+#include <utility>
 
 namespace uin::stages {
 
 namespace {
 
-// Fonction auxiliaire (signature conservée, corps provisoire).
-[[maybe_unused]] bool avant([[maybe_unused]] const Soutenance &a,
-                            [[maybe_unused]] const Soutenance &b) {
-
-    // TODO : Membre 3
-    // Ordre chronologique de deux soutenances : par date, puis par heure de début.
-    // Sert à trier les agendas (agendaSalle, agendaMembre).
-
-    return false; // valeur provisoire neutre
+bool avant(const Soutenance &a, const Soutenance &b) {
+    if (a.date() != b.date()) {
+        return a.date() < b.date();
+    }
+    return a.heureDebut().minutes() < b.heureDebut().minutes();
 }
 
 } // namespace
 
-// ------------------------------------------------------------------------------ Salles
+// ---- Salles ----
 
-Identifiant PlanificateurSoutenances::declarerSalle([[maybe_unused]] std::string nom) {
-
-    // TODO : Membre 3
-    // Déclarer une nouvelle salle et lui attribuer un identifiant généré (SAL-001, SAL-002...).
-    // Refuser un nom vide et un nom de salle déjà utilisé.
-    // Renvoyer l'identifiant attribué.
-
-    return {}; // valeur provisoire neutre
+Identifiant PlanificateurSoutenances::declarerSalle(std::string nom) {
+    exigerNonVide(nom, "nom de la salle");
+    Identifiant id = prochainIdentifiant(prefixe::salle, std::views::keys(salles_));
+    ajouterSalle(Salle{id, std::move(nom)});
+    return id;
 }
 
-void PlanificateurSoutenances::ajouterSalle([[maybe_unused]] Salle salle) {
-
-    // TODO : Membre 3
-    // Ajouter une salle dont l'identifiant est déjà connu (rechargement depuis un fichier).
-    // Refuser un identifiant ou un nom de salle déjà existant.
+void PlanificateurSoutenances::ajouterSalle(Salle salle) {
+    if (salleConnue(salle.id())) {
+        throw uin::ConflitDonnees("Identifiant de salle déjà utilisé");
+    }
+    for (const auto &[id, existante] : salles_) {
+        if (existante.nom() == salle.nom()) {
+            throw uin::ConflitDonnees("Nom de salle déjà utilisé");
+        }
+    }
+    Identifiant id = salle.id();
+    salles_.emplace(std::move(id), std::move(salle));
 }
 
-bool PlanificateurSoutenances::salleConnue([[maybe_unused]] std::string_view idSalle) const {
-
-    // TODO : Membre 3
-    // Indiquer si une salle est enregistrée sous cet identifiant.
-
-    return false; // valeur provisoire neutre
+bool PlanificateurSoutenances::salleConnue(std::string_view idSalle) const {
+    return salles_.contains(idSalle);
 }
 
-std::vector<Salle>
-PlanificateurSoutenances::sallesDisponibles([[maybe_unused]] const Date &date,
-                                            [[maybe_unused]] const Heure &heureDebut,
-                                            [[maybe_unused]] unsigned dureeMinutes) const {
-
-    // TODO : Membre 3
-    // Lister les salles sans soutenance qui recoupe le créneau donné.
-    // Résultat classé par identifiant de salle.
-
-    return {}; // valeur provisoire neutre
+std::vector<Salle> PlanificateurSoutenances::sallesDisponibles(const Date &date,
+                                                               const Heure &heureDebut,
+                                                               unsigned dureeMinutes) const {
+    std::vector<Salle> resultat;
+    for (const auto &[id, salle] : salles_) {
+        const bool occupee = std::ranges::any_of(soutenances_, [&](const Soutenance &s) {
+            return s.idSalle() == salle.id() && s.chevauche(date, heureDebut, dureeMinutes);
+        });
+        if (!occupee) {
+            resultat.push_back(salle);
+        }
+    }
+    return resultat;
 }
 
-// ------------------------------------------------------------------------- Soutenances
+// ---- Soutenances ----
 
 Identifiant PlanificateurSoutenances::prochainIdSoutenance() const {
-
-    // TODO : Membre 3
-    // Déterminer le prochain identifiant de soutenance (SOUT-001, SOUT-002...),
-    // toujours différent de ceux des soutenances déjà planifiées.
-
-    return {}; // valeur provisoire neutre
+    return prochainIdentifiant(
+        prefixe::soutenance,
+        soutenances_ | std::views::transform([](const Soutenance &s) { return s.id(); }));
 }
 
-void PlanificateurSoutenances::planifier([[maybe_unused]] const Soutenance &soutenance) {
-
-    // TODO : Membre 3
-    // Planifier la soutenance après avoir contrôlé les conflits :
-    // - identifiant de soutenance déjà utilisé, ou stage déjà planifié ;
-    // - salle non déclarée ;
-    // - salle déjà occupée au même moment ;
-    // - membre du jury déjà affecté à une autre soutenance au même moment.
-    // Garantie forte : l'agenda reste inchangé en cas d'erreur (voir le .hpp).
+void PlanificateurSoutenances::planifier(const Soutenance &soutenance) {
+    if (chercher(soutenance.id())) {
+        throw uin::ConflitDonnees("Identifiant de soutenance déjà utilisé");
+    }
+    if (soutenanceDuStage(soutenance.idStage())) {
+        throw uin::ConflitDonnees("Stage déjà planifié");
+    }
+    if (!salleConnue(soutenance.idSalle())) {
+        throw DonneeInvalide("Salle inconnue");
+    }
+    if (!salleDisponible(soutenance)) {
+        throw ConflitSoutenance("Salle déjà occupée");
+    }
+    if (!juryDisponible(soutenance)) {
+        throw ConflitSoutenance("Membre du jury déjà occupé");
+    }
+    soutenances_.push_back(soutenance);
 }
 
-void PlanificateurSoutenances::annuler([[maybe_unused]] std::string_view idSoutenance) {
-
-    // TODO : Membre 3
-    // Annuler (retirer de l'agenda) la soutenance dont l'identifiant est donné.
-    // Signaler une soutenance inconnue par une exception métier.
-}
-
-std::optional<Soutenance>
-PlanificateurSoutenances::chercher([[maybe_unused]] std::string_view idSoutenance) const {
-
-    // TODO : Membre 3
-    // Retrouver une soutenance par son identifiant (std::nullopt si absente).
-
-    return std::nullopt; // valeur provisoire neutre
+void PlanificateurSoutenances::annuler(std::string_view idSoutenance) {
+    const auto retirees = std::erase_if(
+        soutenances_, [&](const Soutenance &s) { return s.id() == idSoutenance; });
+    if (retirees == 0) {
+        throw EntiteIntrouvable("Soutenance inconnue");
+    }
 }
 
 std::optional<Soutenance>
-PlanificateurSoutenances::soutenanceDuStage([[maybe_unused]] std::string_view idStage) const {
+PlanificateurSoutenances::chercher(std::string_view idSoutenance) const {
+    for (const auto &s : soutenances_) {
+        if (s.id() == idSoutenance) {
+            return s;
+        }
+    }
+    return std::nullopt;
+}
 
-    // TODO : Membre 3
-    // Retrouver la soutenance planifiée pour un stage (std::nullopt si aucune).
-
-    return std::nullopt; // valeur provisoire neutre
+std::optional<Soutenance>
+PlanificateurSoutenances::soutenanceDuStage(std::string_view idStage) const {
+    for (const auto &s : soutenances_) {
+        if (s.idStage() == idStage) {
+            return s;
+        }
+    }
+    return std::nullopt;
 }
 
 std::vector<Soutenance>
-PlanificateurSoutenances::agendaSalle([[maybe_unused]] std::string_view idSalle) const {
-
-    // TODO : Membre 3
-    // Lister les soutenances d'une salle, triées par date puis par heure.
-
-    return {}; // valeur provisoire neutre
+PlanificateurSoutenances::agendaSalle(std::string_view idSalle) const {
+    std::vector<Soutenance> resultat;
+    for (const auto &s : soutenances_) {
+        if (s.idSalle() == idSalle) {
+            resultat.push_back(s);
+        }
+    }
+    std::ranges::sort(resultat, avant);
+    return resultat;
 }
 
 std::vector<Soutenance>
-PlanificateurSoutenances::agendaMembre([[maybe_unused]] std::string_view codeEnseignant) const {
-
-    // TODO : Membre 3
-    // Lister les soutenances où l'enseignant siège (quel que soit son rôle),
-    // triées par date puis par heure.
-
-    return {}; // valeur provisoire neutre
+PlanificateurSoutenances::agendaMembre(std::string_view codeEnseignant) const {
+    std::vector<Soutenance> resultat;
+    for (const auto &s : soutenances_) {
+        if (s.jury().contient(codeEnseignant)) {
+            resultat.push_back(s);
+        }
+    }
+    std::ranges::sort(resultat, avant);
+    return resultat;
 }
 
-bool PlanificateurSoutenances::salleDisponible([[maybe_unused]] const Soutenance &candidate) const {
-
-    // TODO : Membre 3
-    // Vrai si aucune soutenance déjà planifiée n'occupe la même salle au même moment.
-
-    return false; // valeur provisoire neutre
+bool PlanificateurSoutenances::salleDisponible(const Soutenance &candidate) const {
+    return std::ranges::none_of(soutenances_, [&](const Soutenance &s) {
+        return s.idSalle() == candidate.idSalle() && s.chevauche(candidate);
+    });
 }
 
-bool PlanificateurSoutenances::juryDisponible([[maybe_unused]] const Soutenance &candidate) const {
-
-    // TODO : Membre 3
-    // Vrai si aucun membre du jury candidat ne siège déjà dans une autre soutenance
-    // au même moment.
-
-    return false; // valeur provisoire neutre
+bool PlanificateurSoutenances::juryDisponible(const Soutenance &candidate) const {
+    return std::ranges::none_of(soutenances_, [&](const Soutenance &s) {
+        return s.chevauche(candidate) &&
+               std::ranges::any_of(candidate.jury().membres(), [&](const MembreJury &m) {
+                   return s.jury().contient(m.codeEnseignant);
+               });
+    });
 }
 
 } // namespace uin::stages

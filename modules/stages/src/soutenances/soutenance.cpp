@@ -1,4 +1,6 @@
 #include "uincampus/stages/soutenances/soutenance.hpp"
+#include "uincampus/stages/commun/validation.hpp"
+#include "uincampus/stages/commun/erreurs.hpp"
 
 #include <utility>
 
@@ -8,41 +10,35 @@ Soutenance::Soutenance(Identifiant id, Identifiant idStage, Date date, Heure heu
                        unsigned dureeMinutes, Identifiant idSalle, Jury jury)
     : id_{std::move(id)}, idStage_{std::move(idStage)}, date_{date}, heureDebut_{heureDebut},
       dureeMinutes_{dureeMinutes}, idSalle_{std::move(idSalle)}, jury_{std::move(jury)} {
-
-    // TODO : Membre 3
-    // Implémenter les validations des données de la soutenance.
-    // Les identifiants (soutenance, stage, salle) ne doivent pas être vides.
-    // La durée doit être comprise entre 1 et dureeMaxMinutes.
-    // La soutenance doit se terminer strictement avant minuit.
-    // Signaler une donnée incorrecte par une exception métier (voir soutenance.hpp).
+    exigerNonVide(id_, "identifiant de la soutenance");
+    exigerNonVide(idStage_, "identifiant du stage");
+    exigerNonVide(idSalle_, "identifiant de la salle");
+    if (dureeMinutes_ == 0 || dureeMinutes_ > dureeMaxMinutes) {
+        throw DonneeInvalide("Durée de soutenance invalide");
+    }
+    if (heureDebut_.minutes() + dureeMinutes_ >= Heure::minutesParJour) {
+        throw DonneeInvalide("La soutenance doit finir avant minuit");
+    }
 }
 
 Heure Soutenance::heureFin() const {
-
-    // TODO : Membre 3
-    // Calculer l'heure de fin de la soutenance (heure de début + durée).
-
-    return Heure{"00:00"}; // valeur provisoire neutre
+    return Heure::depuisMinutes(heureDebut_.minutes() + dureeMinutes_);
 }
 
-bool Soutenance::chevauche([[maybe_unused]] const Soutenance &autre) const noexcept {
-
-    // TODO : Membre 3
-    // Indiquer si cette soutenance chevauche l'autre (même jour, créneaux qui se recoupent).
-    // Deux soutenances qui s'enchaînent sans pause ne se chevauchent pas.
-
-    return false; // valeur provisoire neutre
+bool Soutenance::chevauche(const Soutenance &autre) const noexcept {
+    return chevauche(autre.date_, autre.heureDebut_, autre.dureeMinutes_);
 }
 
-bool Soutenance::chevauche([[maybe_unused]] const Date &date,
-                           [[maybe_unused]] const Heure &heureDebut,
-                           [[maybe_unused]] unsigned dureeMinutes) const noexcept {
-
-    // TODO : Membre 3
-    // Indiquer si cette soutenance recoupe le créneau donné (date, heure de début, durée).
-    // Même jour et intervalles [début, fin[ qui se recoupent.
-
-    return false; // valeur provisoire neutre
+bool Soutenance::chevauche(const Date &date, const Heure &heureDebut,
+                           unsigned dureeMinutes) const noexcept {
+    if (date_ != date) {
+        return false;
+    }
+    const auto debut = heureDebut_.minutes();
+    const auto fin = debut + dureeMinutes_;
+    const auto debutAutre = heureDebut.minutes();
+    const auto finAutre = debutAutre + dureeMinutes;
+    return debut < finAutre && debutAutre < fin;
 }
 
 } // namespace uin::stages
