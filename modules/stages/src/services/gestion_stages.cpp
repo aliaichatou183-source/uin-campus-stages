@@ -42,7 +42,8 @@ Identifiant idJuryPour(std::string_view idSoutenance) {
     return std::format("{}-{}", prefixe::jury, idSoutenance);
 }
 
-} // namespace!!!!!!
+} // namespace!!!!
+
 
 GestionStages::GestionStages(uin::Grade gradeMinimalPresident)
     : gradeMinimalPresident_{gradeMinimalPresident} {}
@@ -94,8 +95,7 @@ void GestionStages::enregistrerPromotion(const uin::Promotion &promotion) {
     for (const uin::Etudiant &etudiant : promotion.etudiants()) {
         etudiants_.try_emplace(etudiant.matricule(), etudiant.nomComplet());
     }
-}//!!!!!!!
-
+}//!!!!!
 
 // ---------------------------------------------------------------------- STG-01
 
@@ -228,7 +228,7 @@ std::optional<Stage> GestionStages::chercherStage(std::string_view idStage) cons
         return std::nullopt;
     }
     return it->second;
-}//§§§§
+}//§§
 
 // ---------------------------------------------------------------------- STG-04
 
