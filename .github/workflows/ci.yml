@@ -22,13 +22,20 @@ jobs:
       - name: Installer les dependances
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build g++
+          sudo apt-get install -y cmake ninja-build gcc-14 g++-14
+
+      - name: Verifier le compilateur
+        run: g++-14 --version
 
       - name: Configurer le projet
         run: cmake --preset debug
+        env:
+          CC: gcc-14
+          CXX: g++-14
 
       - name: Compiler
         run: cmake --build --preset debug
 
       - name: Executer les tests
         run: ctest --preset debug --output-on-failure
+
